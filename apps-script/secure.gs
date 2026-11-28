@@ -84,7 +84,7 @@ function auth_(fn) {
 
 function secureLogin_(nama, pin) {
   const u = guard_(nama, () => verifyUser_(nama, pin));
-  CacheService.getScriptCache().remove('fail:' + nama);
+  CacheService.getScriptCache().remove('fail:' + String(u.nama).trim());
   try { cleanSessions_(); } catch (e) {}
   const full = findUser_(u.nama);
   return { nama: full.nama, peran: full.peran, token: newToken_(full) };
