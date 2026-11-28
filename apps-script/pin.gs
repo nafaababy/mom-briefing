@@ -3,15 +3,16 @@
  *
  * CARA PASANG
  * 1. Buka Apps Script proyek ini, tempel file ini sebagai file baru (pin.gs).
- * 2. Sesuaikan USERS_SHEET dan nomor kolom COL_* dengan sheet pengguna Anda.
+ * 2. (Sudah disesuaikan dengan sheet "MOM Morning Briefing - Tim Marketing".)
  * 3. Daftarkan fungsi di router doPost, mis.:
- *      const FN = { ..., changePin: changePin, listPins: listPins };
+ *      const FN = { ..., changePin: changePin, listPins: listPins,
+ *                 setActionDone: setActionDoneAman };
  *    (atau tambahkan case 'changePin' / 'listPins' di switch yang ada)
  * 4. Deploy > Manage deployments > Edit > Version: New version > Deploy
  *    (URL /exec tetap sama).
  */
-const USERS_SHEET = 'Users'; // nama tab berisi daftar pengguna
-const COL_NAMA = 1, COL_PERAN = 2, COL_PIN = 3; // kolom (1 = A), baris 1 = judul
+const USERS_SHEET = 'Users'; // sesuai sheet: Nama | Peran (kode) | PIN
+const COL_NAMA = 1, COL_PERAN = 2, COL_PIN = 3;
 
 function usersSheet_() {
   const sh = SpreadsheetApp.getActive().getSheetByName(USERS_SHEET);
@@ -63,7 +64,22 @@ function listPins(me) {
 }
 
 /**
- * Disarankan juga: di setActionDone, tolak jika pengirim bukan pembuat/PIC.
- *   const u = verifyUser_(me.nama, me.pin);
- *   if (task.by !== u.nama && task.pic !== u.peran) throw new Error('Bukan tugas Anda');
+ * Pengganti aman untuk setActionDone: hanya pembuat tugas atau PIC.
+ * Di router doPost, arahkan 'setActionDone' ke fungsi ini:
+ *      setActionDone: setActionDoneAman
+ * Sheet "Actions": A=ID, D=PIC, F=Selesai, G=Dibuat oleh.
  */
+function setActionDoneAman(me, id, done) {
+  const u = guard_(me.nama, () => verifyUser_(me.nama, me.pin));
+  const sh = SpreadsheetApp.getActive().getSheetByName('Actions');
+  const rows = sh.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) !== String(id)) continue;
+    const pic = String(rows[i][3]), by = String(rows[i][6]);
+    if (by !== String(u.nama) && pic !== String(u.peran))
+      throw new Error('Hanya pembuat tugas atau PIC yang bisa menyelesaikan');
+    sh.getRange(i + 1, 6).setValue(!!done);
+    return true;
+  }
+  throw new Error('Tugas tidak ditemukan');
+}
