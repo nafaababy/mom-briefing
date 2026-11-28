@@ -152,7 +152,7 @@ nav .fab.on{background:var(--red)}
       <p class="must" id="pmust" hidden>Demi keamanan, ganti PIN bawaan Anda sebelum memakai aplikasi.</p>
       <form class="form" id="pinf">
         <input id="pold" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN lama" required>
-        <div class="two"><input id="pnew" type="password" inputmode="numeric" autocomplete="new-password" placeholder="PIN baru" required><input id="pnew2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Ulangi PIN baru" required></div>
+        <div class="two"><input id="pnew" type="password" inputmode="numeric" autocomplete="new-password" placeholder="PIN baru (6 angka)" required><input id="pnew2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Ulangi PIN baru" required></div>
         <button class="btn">Simpan PIN</button><div class="err" id="perr"></div></form></div>
     <div class="box" id="pinbox" hidden><div class="hd"><h2>PIN tim</h2><button class="lnk" id="pinshow">Tampilkan</button></div><div class="list" id="pins" style="margin:8px 0 0;border:0;padding:0" hidden></div></div>
   </section>
@@ -176,7 +176,7 @@ const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth
 const D=s=>new Date(s+'T00:00');
 const fmt=s=>D(s).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'});
 const API='https://script.google.com/macros/s/AKfycbyYevlJUneIqr8ztQRIWnXTilG3i7dDTxf6rz_NYnmv7yo0LdUmTPe7vF2W5BT1g9wNEg/exec';
-const api=async(fn,...a)=>{let r;try{r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a})})}catch(e){throw new Error('Tidak ada koneksi internet')}const j=await r.json();if(!j.ok)throw new Error(j.error||'Gagal');return j.data};
+const api=async(fn,...a)=>{let r;try{r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a})})}catch(e){throw new Error('Tidak ada koneksi internet')}const j=await r.json();if(!j.ok){if(/Sesi berakhir/.test(j.error||'')){try{localStorage.removeItem('mom-auth')}catch(e){}setTimeout(()=>location.reload(),1500)}throw new Error(j.error||'Gagal')}return j.data};
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
 let mustPin=false,ROLES={},me=null,date=iso(new Date()),data={entries:{},actions:[],days:[]},filt='all',timer=null,dirty=false,rec=null,view='home';
 const store={get(){try{return JSON.parse(localStorage.getItem('mom-auth'))}catch(e){return null}},set(v){try{v?localStorage.setItem('mom-auth',JSON.stringify(v)):localStorage.removeItem('mom-auth')}catch(e){}}};
@@ -311,8 +311,8 @@ $('#acts').addEventListener('click',async e=>{
   const id=e.target.dataset.del;if(id){data.actions=data.actions.filter(a=>a.id!==id);render();try{await api('deleteAction',me,id);toast('Tugas dihapus')}catch(err){toast(err.message||err);load()}}});
 $('#copy').onclick=()=>{const t=summary();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Tersalin — tempel di WhatsApp')).catch(()=>toast('Tekan lama teks di bawah untuk menyalin'))};
 $('#pinf').addEventListener('submit',async e=>{e.preventDefault();const o=$('#pold').value,n=$('#pnew').value,n2=$('#pnew2').value,er=$('#perr');
-  if(!/^\d{4,8}$/.test(n)){er.textContent='PIN baru harus 4–8 angka';return}if(n!==n2){er.textContent='Konfirmasi PIN tidak sama';return}if(n===o){er.textContent='PIN baru sama dengan PIN lama';return}
-  er.textContent='Menyimpan…';try{await api('changePin',me,o,n);me.pin=n;store.set(me);e.target.reset();er.textContent='';toast('PIN berhasil diganti');if(mustPin)setMust(false)}catch(err){er.textContent=err.message||err}});
+  if(!/^\d{6}$/.test(n)){er.textContent='PIN baru harus 6 angka';return}if(n!==n2){er.textContent='Konfirmasi PIN tidak sama';return}if(n===o){er.textContent='PIN baru sama dengan PIN lama';return}
+  er.textContent='Menyimpan…';try{const res=await api('changePin',me,mustPin?'':o,n);if(res&&res.token)me.token=res.token;else me.pin=n;store.set(me);e.target.reset();er.textContent='';toast('PIN berhasil diganti');if(mustPin)setMust(false)}catch(err){er.textContent=err.message||err}});
 const pinRow=u=>`<div class="it" style="cursor:default;align-items:center"><div class="t"><b>${esc(u.nama)}</b><small>${esc(ROLES[u.peran]||u.peran)}${u.mustChange?' · <span class="late">wajib ganti</span>':''}</small></div><b style="font-family:monospace;font-size:16px">${esc(u.pin)}</b>${u.nama!==me.nama?`<button class="rs" data-reset="${esc(u.nama)}">Reset</button>`:''}</div>`;
 let pinT=null;
 const hidePins=()=>{const L=$('#pins');L.hidden=true;L.innerHTML='';$('#pinshow').textContent='Tampilkan';clearTimeout(pinT)};
@@ -320,8 +320,8 @@ const showPins=async()=>{const b=$('#pinshow');b.textContent='Memuat…';try{con
 $('#pinshow').onclick=()=>$('#pins').hidden?showPins():hidePins();
 $('#pins').addEventListener('click',async e=>{const n=e.target.dataset.reset;if(!n)return;if(!confirm('Reset PIN '+n+'? PIN baru dibuat acak dan wajib diganti saat ia login.'))return;
   e.target.disabled=true;try{const pin=await api('resetPin',me,n);toast('PIN baru '+n+': '+pin);await showPins()}catch(err){e.target.disabled=false;toast(err.message||err)}});
-function setMust(on){mustPin=on;$('#pmust').hidden=!on;$('#nav').hidden=on;$('#av').disabled=on;const o=$('#pold');o.hidden=on;o.required=!on;if(on)o.value=me.pin;go(on?'profil':'home')}
-$('#logout').onclick=()=>{store.set(null);location.reload()};
+function setMust(on){mustPin=on;$('#pmust').hidden=!on;$('#nav').hidden=on;$('#av').disabled=on;const o=$('#pold');o.hidden=on;o.required=!on;o.value='';go(on?'profil':'home')}
+$('#logout').onclick=()=>{const m=me;store.set(null);(m&&m.token?api('logout',m).catch(()=>{}):Promise.resolve()).finally(()=>location.reload())};
 
 function start(){$('#login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;
   $('#av').textContent=initials(me.nama);$('#pname').textContent=me.nama;$('#prole').textContent=ROLES[me.peran]||me.peran;$('#pinbox').hidden=me.peran!=='mgr';
@@ -334,7 +334,7 @@ function start(){$('#login').hidden=true;$('#app').hidden=false;$('#nav').hidden
 $('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#lerr').textContent='Memeriksa…';
   try{me=await api('login',$('#lname').value,$('#lpin').value);store.set(me);start()}catch(err){$('#lerr').textContent=err.message||err}});
 api('getConfig').then(c=>{ROLES=c.roles;$('#lname').innerHTML='<option value="">Pilih nama</option>'+c.names.map(n=>`<option>${esc(n)}</option>`).join('');
-  const saved=store.get();if(saved){api('login',saved.nama,saved.pin).then(u=>{me=u;start()}).catch(()=>store.set(null))}
+  const saved=store.get();if(saved){(saved.token?api('session',saved.token):api('login',saved.nama,saved.pin)).then(u=>{me=u;store.set(u);start()}).catch(()=>store.set(null))}
 }).catch(e=>$('#lerr').textContent='Gagal memuat: '+(e.message||e));
 }
 </script>

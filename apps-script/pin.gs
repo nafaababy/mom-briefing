@@ -45,7 +45,9 @@ function guard_(nama, fn) {
 
 function changePin(me, oldPin, newPin) {
   newPin = String(newPin || '').trim();
-  if (!/^\d{4,8}$/.test(newPin)) throw new Error('PIN baru harus 4–8 angka');
+  if (!/^\d{6}$/.test(newPin)) throw new Error('PIN baru harus 6 angka');
+  if (/^(\d)\1{5}$/.test(newPin) || '0123456789'.indexOf(newPin) >= 0 || '9876543210'.indexOf(newPin) >= 0)
+    throw new Error('PIN terlalu mudah ditebak');
   return guard_(me.nama, () => {
     const lock = LockService.getScriptLock(); lock.waitLock(10000);
     try {
