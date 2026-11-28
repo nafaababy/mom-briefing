@@ -148,7 +148,7 @@ nav .fab.on{background:var(--red)}
   <section class="view" id="v-profil">
     <div class="ttl"><h1>Profil</h1><p>Akun &amp; keamanan</p></div>
     <div class="box"><div class="hd"><div><h2 id="pname"></h2><span class="meta" id="prole"></span></div><button class="btn alt" id="logout">Keluar</button></div></div>
-    <div class="box"><h2>Ganti PIN</h2>
+    <div class="box" id="pinchg"><h2>Ganti PIN</h2>
       <p class="must" id="pmust" hidden>Demi keamanan, ganti PIN bawaan Anda sebelum memakai aplikasi.</p>
       <form class="form" id="pinf">
         <input id="pold" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN lama" required>
@@ -327,7 +327,8 @@ function start(){$('#login').hidden=true;$('#app').hidden=false;$('#nav').hidden
   $('#av').textContent=initials(me.nama);$('#pname').textContent=me.nama;$('#prole').textContent=ROLES[me.peran]||me.peran;$('#pinbox').hidden=me.peran!=='mgr';
   $('#apic').innerHTML=Object.keys(ROLES).map(id=>`<option value="${id}" ${id===me.peran?'selected':''}>${esc(ROLES[id])}</option>`).join('');
   render();load();
-  api('pinStatus',me).then(st=>{if(st&&st.mustChange)setMust(true)}).catch(()=>{});
+  $('#pinchg').hidden=true;$('#pinbox').hidden=true;
+  api('pinStatus',me).then(st=>{$('#pinchg').hidden=false;$('#pinbox').hidden=me.peran!=='mgr';if(st&&st.mustChange)setMust(true)}).catch(()=>{});
   setInterval(()=>{if(!document.hidden&&!dirty&&!rec)load(true)},30000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dirty)load(true)})}
 $('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#lerr').textContent='Memeriksa…';
