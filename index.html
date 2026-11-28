@@ -76,6 +76,13 @@ nav .fab.on{background:var(--red)}
 .toast.on{opacity:1}
 .must{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--redbg);color:var(--red);font-size:13px;font-weight:600}
 .rs{height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:600;color:var(--br);cursor:pointer;margin-left:8px}
+.fpic{margin:8px 20px 0}.fpic select{height:40px;padding:0 12px;font-size:14px;border-radius:12px}
+.org{color:var(--mut)}
+.ai p{margin:10px 0 0;font-size:14px;line-height:1.55}.ai h3{margin:14px 0 4px;font-size:13px;font-weight:700;color:var(--br2);text-transform:uppercase;letter-spacing:.4px}
+.ai ul{margin:0;padding-left:18px;font-size:14px}.ai li{margin:3px 0}
+.sug{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--soft)}.sug:last-child{border-bottom:0}.sug .t{flex:1}.sug .t b{font-size:14px;font-weight:600;display:block}.sug .t small{font-size:12px;color:var(--mut)}
+.sbtn{height:34px;padding:0 12px;border-radius:10px;border:0;background:var(--br);color:#fff;font-size:12px;font-weight:700;cursor:pointer;flex:none}.sbtn:disabled{opacity:.6;cursor:default}.sbtn.ok{background:var(--okbg);color:var(--ok)}
+.rrow{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:7px 0;border-bottom:1px solid var(--soft)}.rrow:last-child{border-bottom:0}.rrow span{color:var(--mut);font-size:12px;text-align:right}.rrow span .late{color:var(--red)}
 .sync{margin:10px 20px 0;font-size:12px;color:var(--mut)}
 </style></head><body>
 
@@ -134,13 +141,17 @@ nav .fab.on{background:var(--red)}
         <div class="two"><select id="apic" aria-label="PIC"></select><input type="date" id="adue" aria-label="Deadline"></div>
         <button class="btn">Tambah tugas</button></form>
     </div>
-    <div class="chips" id="filt"><button class="chip cur" data-f="all">Semua</button><button class="chip" data-f="me">Tugas saya</button><button class="chip" data-f="open">Belum selesai</button></div>
+    <div class="chips" id="filt"><button class="chip cur" data-f="all">Semua</button><button class="chip" data-f="me">Tugas saya</button><button class="chip" data-f="open">Belum selesai</button><button class="chip" data-f="late">Terlambat</button></div>
+    <div class="fpic"><select id="fpic" aria-label="Filter PIC"><option value="">Semua PIC</option></select></div>
     <div class="list" id="acts"></div>
   </section>
 
   <!-- RINGKASAN -->
   <section class="view" id="v-sum">
     <div class="ttl"><h1>Ringkasan MOM</h1><p>Siap dikirim ke grup WhatsApp</p></div>
+    <div class="box" id="aibox" hidden><div class="hd"><h2>Ringkasan AI</h2><span class="meta" id="aimeta"></span></div><div id="aibody"></div></div>
+    <div class="box" id="rembox" hidden><div class="hd"><h2>Pengingat otomatis</h2><span class="tag" id="remtag"></span></div><div id="rembody"></div>
+      <button class="btn" style="width:100%;margin-top:12px" id="remsend">Kirim pengingat sekarang</button></div>
     <div class="box"><button class="btn" style="width:100%" id="copy">Salin untuk WhatsApp</button><pre class="sum" id="sum"></pre></div>
   </section>
 
@@ -178,15 +189,18 @@ const fmt=s=>D(s).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month
 const API='https://script.google.com/macros/s/AKfycbyYevlJUneIqr8ztQRIWnXTilG3i7dDTxf6rz_NYnmv7yo0LdUmTPe7vF2W5BT1g9wNEg/exec';
 const api=async(fn,...a)=>{let r;try{r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a})})}catch(e){throw new Error('Tidak ada koneksi internet')}const j=await r.json();if(!j.ok){if(/Sesi berakhir/.test(j.error||'')){try{localStorage.removeItem('mom-auth')}catch(e){}setTimeout(()=>location.reload(),1500)}throw new Error(j.error||'Gagal')}return j.data};
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
-let mustPin=false,ROLES={},me=null,date=iso(new Date()),data={entries:{},actions:[],days:[]},filt='all',timer=null,dirty=false,rec=null,view='home';
+let openActs=null,aiSum={},aiBusy=false,remSt=null,mgrApi={ai:true,rem:true},mustPin=false,ROLES={},me=null,date=iso(new Date()),data={entries:{},actions:[],days:[]},filt='all',timer=null,dirty=false,rec=null,view='home';
 const store={get(){try{return JSON.parse(localStorage.getItem('mom-auth'))}catch(e){return null}},set(v){try{v?localStorage.setItem('mom-auth',JSON.stringify(v)):localStorage.removeItem('mom-auth')}catch(e){}}};
 const canDone=a=>a.by===me.nama||a.pic===me.peran;
 const who=a=>{const fm=a.by===me.nama,tm=a.pic===me.peran,to=esc(ROLES[a.pic]||a.pic);
   if(a.by&&fm&&tm)return 'Untuk diri sendiri';
   return (a.by?(fm?'Saya':esc(a.by)):'?')+' → '+(tm?'Saya':to)};
+const sd=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?D(s).toLocaleDateString('id-ID',{day:'numeric',month:'short'}):String(s||'');
+const lateDays=(due,today)=>Math.max(1,Math.round((D(today)-D(due))/864e5));
+const notFn=e=>/Fungsi tidak dikenal/.test(String(e&&e.message||e));
 const initials=n=>String(n).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 
-function go(v){if(mustPin&&v!=='profil')v='profil';view=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav [data-go]').forEach(b=>b.classList.toggle('cur',b.dataset.go===v));window.scrollTo(0,0);render()}
+function go(v){if(mustPin&&v!=='profil')v='profil';if(v==='sum'&&view!=='sum')setTimeout(loadMgr,0);view=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav [data-go]').forEach(b=>b.classList.toggle('cur',b.dataset.go===v));window.scrollTo(0,0);render()}
 
 function render(){
   const E=data.entries,ids=Object.keys(ROLES),today=iso(new Date());
@@ -208,20 +222,23 @@ function render(){
   $('#team').innerHTML=ids.map(id=>{const e=E[id],ok=(e?.text||'').trim(),h=HINT[id]||['','','#7A5F48','?'];
     return `<div class="it" data-open="${id}"><div class="ic" style="background:${h[2]}">${h[3]}</div><div class="t"><b>${esc(ROLES[id])}</b><small>${ok?'Diperbarui '+esc((e.at||'').slice(11))+' · ketuk untuk baca':esc(h[0])}</small><div class="pre">${esc(e?.text||'')}</div></div><span class="tag ${ok?'ok':'no'}">${ok?'Sudah':'Belum'}</span></div>`}).join('');
   // stats
-  const A=me.peran==='mgr'?data.actions:data.actions.filter(a=>a.pic===me.peran||a.by===me.nama),open=A.filter(a=>!a.done),late=open.filter(a=>a.due&&a.due<today);
-  $('#s-open').textContent=open.length;$('#s-late').textContent=late.length;$('#s-done').textContent=A.length-open.length;
+  const src=openActs||data.actions.map(a=>({...a,date:a.date||date}));
+  const A=me.peran==='mgr'?src:src.filter(a=>a.pic===me.peran||a.by===me.nama),open=A.filter(a=>!a.done),late=open.filter(a=>a.due&&a.due<today);
+  $('#s-open').textContent=open.length;$('#s-late').textContent=late.length;$('#s-done').textContent=A.filter(a=>a.done&&a.date===date).length;
   // lapor
   const ta=$('#mytext');ta.placeholder=HINT[me.peran]?.[1]||'';
   if(document.activeElement!==ta&&!dirty&&!rec)ta.value=E[me.peran]?.text||'';
   $('#lapsub').textContent=(ROLES[me.peran]||'')+' · '+fmt(date);
   if(E[me.peran]?.at&&!dirty)$('#mymeta').textContent='Tersimpan '+E[me.peran].at.slice(11);
   // tugas
-  $('#tugsub').textContent=fmt(date);
-  const L=A.filter(a=>filt==='me'?a.pic===me.peran:filt==='open'?!a.done:true).sort((a,b)=>(a.done-b.done)||(a.due||'9').localeCompare(b.due||'9'));
+  $('#tugsub').textContent=(openActs?'Semua tugas terbuka + selesai ':'')+fmt(date);
+  const fp=$('#fpic').value;
+  const L=A.filter(a=>filt==='me'?a.pic===me.peran:filt==='open'?!a.done:filt==='late'?(!a.done&&a.due&&a.due<today):true).filter(a=>!fp||a.pic===fp)
+    .sort((a,b)=>(a.done-b.done)||(a.due||'9').localeCompare(b.due||'9')||String(a.date).localeCompare(String(b.date)));
   const mb=$('#monbox');mb.hidden=me.peran!=='mgr';
   if(me.peran==='mgr')$('#mon').innerHTML=ids.map(id=>{const T=A.filter(a=>a.pic===id),d=T.filter(a=>a.done).length,l=T.filter(a=>!a.done&&a.due&&a.due<today).length;
     return `<div class="r"><b>${esc(ROLES[id])}</b><span>${d}/${T.length} selesai${l?' · <span class="late">'+l+' terlambat</span>':''}</span><div class="bar"><i style="width:${T.length?d/T.length*100:0}%"></i></div></div>`}).join('');
-  $('#acts').innerHTML=L.length?L.map(a=>{const lt=!a.done&&a.due&&a.due<today,ok=canDone(a);return `<div class="it ${a.done?'done':''}" style="cursor:default"><button class="chk ${a.done?'on':''}" data-id="${esc(a.id)}" ${ok?'':'disabled title="Hanya pembuat tugas atau PIC"'} aria-label="Tandai selesai">${a.done?'✓':''}</button><div class="t"><b>${esc(a.task)}</b><small>${who(a)}${a.due?' · <span class="'+(lt?'late':'')+'">'+(lt?'Terlambat · ':'Deadline ')+esc(D(a.due).toLocaleDateString('id-ID',{day:'numeric',month:'short'}))+'</span>':''}</small></div>${(me.peran==='mgr'||a.by===me.nama)?`<button class="x" data-del="${esc(a.id)}" aria-label="Hapus">×</button>`:''}</div>`}).join(''):'<div class="empty">Belum ada tindak lanjut.</div>';
+  $('#acts').innerHTML=L.length?L.map(a=>{const lt=!a.done&&a.due&&a.due<today,ok=canDone(a);return `<div class="it ${a.done?'done':''}" style="cursor:default"><button class="chk ${a.done?'on':''}" data-id="${esc(a.id)}" ${ok?'':'disabled title="Hanya pembuat tugas atau PIC"'} aria-label="Tandai selesai">${a.done?'✓':''}</button><div class="t"><b>${esc(a.task)}</b><small>${who(a)}${a.due?' · <span class="'+(lt?'late':'')+'">'+(lt?'Terlambat '+lateDays(a.due,today)+' hari · ':'Deadline ')+esc(sd(a.due))+'</span>':''}${a.date&&a.date!==date?' · <span class="org">dari '+esc(sd(a.date))+'</span>':''}</small></div>${(me.peran==='mgr'||a.by===me.nama)?`<button class="x" data-del="${esc(a.id)}" aria-label="Hapus">×</button>`:''}</div>`}).join(''):'<div class="empty">Belum ada tindak lanjut.</div>';
   // sum
   $('#sum').textContent=summary();
 }
@@ -232,7 +249,7 @@ function summary(){
   return s;
 }
 async function load(quiet){
-  try{data=await api('getDay',me,date);$('#sync').textContent='Tersinkron dengan Google Sheets · '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});render()}
+  try{const d0=date;const [d,o]=await Promise.all([api('getDay',me,d0),api('getOpenActions',me,d0).catch(e=>null)]);if(d0!==date)return;data=d;openActs=Array.isArray(o)?o:null;$('#sync').textContent='Tersinkron dengan Google Sheets · '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});render()}
   catch(e){if(!quiet)$('#sync').textContent='Gagal memuat: '+(e.message||e)}
 }
 async function save(){
@@ -240,7 +257,7 @@ async function save(){
   try{const at=await api('saveEntry',me,d,text);dirty=false;data.entries[me.peran]={text,nama:me.nama,at};if(!data.days.includes(d))data.days.push(d);$('#mymeta').textContent='Tersimpan '+at.slice(11);render()}
   catch(e){$('#mymeta').textContent='Gagal menyimpan — '+(e.message||e)}
 }
-function setDate(d){if(!d)return;if(dirty)save();date=d;data={entries:{},actions:[],days:data.days};dirty=false;render();load()}
+function setDate(d){if(!d)return;if(dirty)save();date=d;data={entries:{},actions:[],days:data.days};openActs=openActs&&openActs.filter(a=>!a.done);dirty=false;render();load();if(view==='sum')loadMgr()}
 
 /* rekam suara langsung (WAV 16 kHz) -> transkripsi */
 let busy=false,recOn=false,stream=null,ac=null,src=null,proc=null,pcm=[],t0=0,tick=null;
@@ -302,13 +319,14 @@ $('#mytext').addEventListener('input',()=>{dirty=true;$('#mymeta').textContent='
 $('#week').addEventListener('click',e=>{const d=e.target.closest('[data-d]')?.dataset.d;if(d)setDate(d)});
 const wk=n=>{const d=D(date);d.setDate(d.getDate()+n);setDate(iso(d))};$('#wprev').onclick=()=>wk(-7);$('#wnext').onclick=()=>wk(7);
 $('#team').addEventListener('click',e=>{const it=e.target.closest('[data-open]');if(!it)return;if(it.dataset.open===me.peran){go('lapor');return}if((data.entries[it.dataset.open]?.text||'').trim())it.classList.toggle('open')});
+$('#fpic').addEventListener('change',render);
 $('#filt').addEventListener('click',e=>{const f=e.target.dataset.f;if(!f)return;filt=f;document.querySelectorAll('#filt .chip').forEach(b=>b.classList.toggle('cur',b.dataset.f===f));render()});
 $('#addf').addEventListener('submit',async e=>{e.preventDefault();const task=$('#atask').value.trim();if(!task)return;const pic=$('#apic').value,due=$('#adue').value;
   const btn=e.submitter;if(btn)btn.disabled=true;
-  try{const id=await api('addAction',me,date,task,pic,due);data.actions.push({id,task,pic,due,done:false,by:me.nama});$('#atask').value='';$('#adue').value='';render();toast('Tugas ditambahkan')}catch(err){toast(err.message||err)}finally{if(btn)btn.disabled=false}});
+  try{const id=await api('addAction',me,date,task,pic,due);{const t={id,task,pic,due,done:false,by:me.nama,date};data.actions.push(t);if(openActs)openActs.push({...t})}$('#atask').value='';$('#adue').value='';render();toast('Tugas ditambahkan')}catch(err){toast(err.message||err)}finally{if(btn)btn.disabled=false}});
 $('#acts').addEventListener('click',async e=>{
-  const c=e.target.closest('.chk');if(c){const a=data.actions.find(x=>x.id===c.dataset.id);if(!a)return;if(!canDone(a)){toast('Hanya pembuat tugas atau PIC yang bisa menyelesaikan');return}a.done=!a.done;render();try{await api('setActionDone',me,a.id,a.done)}catch(err){toast(err.message||err);load()}return}
-  const id=e.target.dataset.del;if(id){data.actions=data.actions.filter(a=>a.id!==id);render();try{await api('deleteAction',me,id);toast('Tugas dihapus')}catch(err){toast(err.message||err);load()}}});
+  const c=e.target.closest('.chk');if(c){const id=c.dataset.id,a=(openActs||data.actions).find(x=>x.id===id);if(!a)return;if(!canDone(a)){toast('Hanya pembuat tugas atau PIC yang bisa menyelesaikan');return}a.done=!a.done;const b=data.actions.find(x=>x.id===id);if(b&&b!==a)b.done=a.done;render();try{await api('setActionDone',me,a.id,a.done)}catch(err){toast(err.message||err);load()}return}
+  const id=e.target.dataset.del;if(id){data.actions=data.actions.filter(a=>a.id!==id);if(openActs)openActs=openActs.filter(a=>a.id!==id);render();try{await api('deleteAction',me,id);toast('Tugas dihapus')}catch(err){toast(err.message||err);load()}}});
 $('#copy').onclick=()=>{const t=summary();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Tersalin — tempel di WhatsApp')).catch(()=>toast('Tekan lama teks di bawah untuk menyalin'))};
 $('#pinf').addEventListener('submit',async e=>{e.preventDefault();const o=$('#pold').value,n=$('#pnew').value,n2=$('#pnew2').value,er=$('#perr');
   if(!/^\d{6}$/.test(n)){er.textContent='PIN baru harus 6 angka';return}if(n!==n2){er.textContent='Konfirmasi PIN tidak sama';return}if(n===o){er.textContent='PIN baru sama dengan PIN lama';return}
@@ -321,10 +339,41 @@ $('#pinshow').onclick=()=>$('#pins').hidden?showPins():hidePins();
 $('#pins').addEventListener('click',async e=>{const n=e.target.dataset.reset;if(!n)return;if(!confirm('Reset PIN '+n+'? PIN baru dibuat acak dan wajib diganti saat ia login.'))return;
   e.target.disabled=true;try{const pin=await api('resetPin',me,n);toast('PIN baru '+n+': '+pin);await showPins()}catch(err){e.target.disabled=false;toast(err.message||err)}});
 function setMust(on){mustPin=on;$('#pmust').hidden=!on;$('#nav').hidden=on;$('#av').disabled=on;const o=$('#pold');o.hidden=on;o.required=!on;o.value='';go(on?'profil':'home')}
+/* ===== Ringkasan AI & Pengingat (khusus Manager) ===== */
+function loadMgr(){if(!me||me.peran!=='mgr')return;loadAI();loadRem()}
+const li=a=>(a&&a.length)?'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p class="meta" style="margin:4px 0 0">–</p>';
+function drawAI(){const box=$('#aibox');box.hidden=!(me&&me.peran==='mgr'&&mgrApi.ai);if(box.hidden)return;
+  const s=aiSum[date],body=$('#aibody');
+  if(aiBusy){$('#aimeta').textContent='';body.innerHTML='<p class="meta" style="margin:10px 0 0">AI sedang merangkum laporan… (±10–30 detik)</p>';return}
+  if(s===undefined){$('#aimeta').textContent='';body.innerHTML='<p class="meta" style="margin:10px 0 0">Memuat…</p>';return}
+  if(!s){$('#aimeta').textContent='';body.innerHTML='<p class="meta" style="margin:10px 0 0">Belum ada ringkasan untuk '+esc(fmt(date))+'.</p><button class="btn" style="width:100%;margin-top:10px" data-ai="make">Buat ringkasan AI</button>';return}
+  const d=s.data||{};$('#aimeta').textContent=(d.laporan?d.laporan+' laporan':'');
+  body.innerHTML='<div class="ai"><p>'+esc(d.ringkasan||'')+'</p><h3>Keputusan</h3>'+li(d.keputusan)+'<h3>Risiko / kendala</h3>'+li(d.risiko)+'<h3>Usulan tugas</h3>'+
+    ((d.usulan||[]).length?(d.usulan||[]).map((u,i)=>`<div class="sug"><div class="t"><b>${esc(u.tugas)}</b><small>PIC: ${esc(ROLES[u.pic]||u.pic)}${u.deadline?' · deadline '+esc(sd(u.deadline)):''}</small></div>${u.approved?'<button class="sbtn ok" disabled>✓ Disetujui</button>':`<button class="sbtn" data-ok="${i}">Setujui</button>`}</div>`).join(''):'<p class="meta" style="margin:4px 0 0">–</p>')+
+    '</div><p class="meta" style="margin:12px 0 0">Dibuat '+esc(s.dibuat||'')+' oleh '+esc(s.oleh||'')+'</p><button class="btn alt" style="width:100%;margin-top:8px" data-ai="redo">Buat ulang</button>'}
+async function loadAI(){const d0=date;if(aiSum[d0]===undefined)drawAI();try{const s=await api('getSummary',me,d0);aiSum[d0]=s||null}catch(e){if(notFn(e))mgrApi.ai=false;else aiSum[d0]=aiSum[d0]??null}if(d0===date)drawAI()}
+async function makeAI(force){if(aiBusy)return;aiBusy=true;const d0=date;drawAI();try{aiSum[d0]=await api('summarizeDay',me,d0,!!force);toast('Ringkasan AI siap')}catch(e){toast(e.message||e)}finally{aiBusy=false;drawAI()}}
+$('#aibody').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ai==='make')return makeAI(false);
+  if(b.dataset.ai==='redo'){if(confirm('Buat ulang ringkasan AI? Ringkasan lama akan diganti.'))makeAI(true);return}
+  if(b.dataset.ok!=null){b.disabled=true;b.textContent='Menyimpan…';const d0=date;
+    try{const r=await api('approveSuggestion',me,d0,Number(b.dataset.ok));aiSum[d0]=r.summary;toast('Tugas ditambahkan');load(true)}catch(err){toast(err.message||err)}drawAI()}});
+function drawRem(){const box=$('#rembox');box.hidden=!(me&&me.peran==='mgr'&&mgrApi.rem);if(box.hidden)return;const s=remSt,tag=$('#remtag'),body=$('#rembody');
+  if(!s){tag.className='tag no';tag.textContent='';body.innerHTML='<p class="meta" style="margin:10px 0 0">Memuat…</p>';return}
+  tag.className='tag '+(s.installed?'ok':'no');tag.textContent=s.installed?'Aktif':'Belum dipasang';
+  const last=(x,l)=>x?l+': '+esc(x.at)+(x.manual?' (manual)':'')+' · '+(x.results||[]).length+' penerima':l+': belum pernah';
+  body.innerHTML=`<p class="meta" style="margin:8px 0 0">Pengingat ${esc(s.time)} · Rekap ke Manager ${esc(s.recapTime)} · ${esc((s.days||[]).join(', '))}${s.waReady?' · WhatsApp aktif':' · WhatsApp nonaktif'}</p>
+    <p class="meta" style="margin:4px 0 8px">${last(s.reminder,'Pengingat terakhir')}<br>${last(s.recap,'Rekap terakhir')}</p>`+
+    (s.members||[]).map(m=>`<div class="rrow"><b>${esc(m.nama)}</b><span>${m.lapor?'<span style="color:var(--ok)">Sudah lapor</span>':'<span class="late">Belum lapor</span>'} · ${m.email?'Email ✓':'Email –'} · ${m.wa?'WA ✓':'WA –'}</span></div>`).join('')}
+async function loadRem(){drawRem();try{remSt=await api('reminderStatus',me)}catch(e){if(notFn(e))mgrApi.rem=false;else remSt=remSt||null}drawRem()}
+$('#remsend').onclick=async()=>{if(!confirm('Kirim pengingat sekarang ke anggota yang belum lapor hari ini?'))return;const b=$('#remsend');b.disabled=true;b.textContent='Mengirim…';
+  try{const r=await api('sendRemindersNow',me);const n=(r.results||[]).length,ok=(r.results||[]).filter(x=>x.email==='terkirim'||x.wa==='terkirim').length;toast(n?`Terkirim ke ${ok} dari ${n} anggota`:'Semua sudah lapor, tidak ada yang dikirimi');loadRem()}
+  catch(e){toast(e.message||e)}finally{b.disabled=false;b.textContent='Kirim pengingat sekarang'}};
 $('#logout').onclick=()=>{const m=me;store.set(null);(m&&m.token?api('logout',m).catch(()=>{}):Promise.resolve()).finally(()=>location.reload())};
 
 function start(){$('#login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;
   $('#av').textContent=initials(me.nama);$('#pname').textContent=me.nama;$('#prole').textContent=ROLES[me.peran]||me.peran;$('#pinbox').hidden=me.peran!=='mgr';
+  $('#fpic').innerHTML='<option value="">Semua PIC</option>'+Object.keys(ROLES).map(id=>`<option value="${esc(id)}">${esc(ROLES[id])}</option>`).join('');
   $('#apic').innerHTML=Object.keys(ROLES).map(id=>`<option value="${id}" ${id===me.peran?'selected':''}>${esc(ROLES[id])}</option>`).join('');
   render();load();
   $('#pinchg').hidden=true;$('#pinbox').hidden=true;

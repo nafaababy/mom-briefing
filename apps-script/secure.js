@@ -19,16 +19,23 @@ function secureApi_() {
     login: secureLogin_,
     session: session_,
     logout: logout_,
-    getDay: auth_(getDay),
-    saveEntry: auth_(saveEntry),
-    addAction: auth_(addAction),
-    setActionDone: auth_(setActionDoneAman),
-    deleteAction: auth_(deleteAction),
-    transcribe: auth_(transcribe),
-    changePin: auth_(secureChangePin_),
-    listPins: auth_(listPins),
-    resetPin: auth_(resetPin),
-    pinStatus: auth_(pinStatus)
+    getDay: withSession_(getDay),
+    saveEntry: withSession_(momSaveEntry_), // = saveEntry + ringkasan otomatis (fitur.js)
+    addAction: withSession_(addAction),
+    setActionDone: withSession_(setActionDoneAman),
+    deleteAction: withSession_(deleteAction),
+    transcribe: withSession_(transcribe),
+    changePin: withSession_(secureChangePin_),
+    listPins: withSession_(listPins),
+    resetPin: withSession_(resetPin),
+    pinStatus: withSession_(pinStatus),
+    // fitur.js
+    getOpenActions: withSession_(getOpenActions),
+    getSummary: withSession_(getSummary),
+    summarizeDay: withSession_(summarizeDay),
+    approveSuggestion: withSession_(approveSuggestion),
+    reminderStatus: withSession_(reminderStatus),
+    sendRemindersNow: withSession_(sendRemindersNow)
   };
 }
 
@@ -74,7 +81,7 @@ function userFromToken_(token) {
   return u;
 }
 
-function auth_(fn) {
+function withSession_(fn) {
   return function (me) {
     const args = Array.prototype.slice.call(arguments);
     args[0] = userFromToken_(me && me.token);
