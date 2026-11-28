@@ -140,7 +140,12 @@ nav .fab.on{background:var(--red)}
   <section class="view" id="v-sum">
     <div class="ttl"><h1>Ringkasan MOM</h1><p>Siap dikirim ke grup WhatsApp</p></div>
     <div class="box"><button class="btn" style="width:100%" id="copy">Salin untuk WhatsApp</button><pre class="sum" id="sum"></pre></div>
-    <div class="box"><div class="hd"><div><h2 id="pname"></h2><span class="meta" id="prole"></span></div><button class="btn alt" id="logout">Keluar</button></div></div>
+    <div class="box"><div class="hd"><div><h2 id="pname"></h2><span class="meta" id="prole"></span></div><button class="btn alt" id="logout">Keluar</button></div>
+      <form class="form" id="pinf"><h2 style="margin-top:6px">Ganti PIN</h2>
+        <input id="pold" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN lama" required>
+        <div class="two"><input id="pnew" type="password" inputmode="numeric" autocomplete="new-password" placeholder="PIN baru" required><input id="pnew2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Ulangi PIN baru" required></div>
+        <button class="btn">Simpan PIN</button><div class="err" id="perr"></div></form></div>
+    <div class="box" id="pinbox" hidden><div class="hd"><h2>PIN tim</h2><button class="lnk" id="pinshow">Tampilkan</button></div><div class="list" id="pins" style="margin:8px 0 0;border:0;padding:0" hidden></div></div>
   </section>
 </div>
 
@@ -296,10 +301,15 @@ $('#acts').addEventListener('click',async e=>{
   const c=e.target.closest('.chk');if(c){const a=data.actions.find(x=>x.id===c.dataset.id);if(!a)return;if(!canDone(a)){toast('Hanya pembuat tugas atau PIC yang bisa menyelesaikan');return}a.done=!a.done;render();try{await api('setActionDone',me,a.id,a.done)}catch(err){toast(err.message||err);load()}return}
   const id=e.target.dataset.del;if(id){data.actions=data.actions.filter(a=>a.id!==id);render();try{await api('deleteAction',me,id);toast('Tugas dihapus')}catch(err){toast(err.message||err);load()}}});
 $('#copy').onclick=()=>{const t=summary();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Tersalin — tempel di WhatsApp')).catch(()=>toast('Tekan lama teks di bawah untuk menyalin'))};
+$('#pinf').addEventListener('submit',async e=>{e.preventDefault();const o=$('#pold').value,n=$('#pnew').value,n2=$('#pnew2').value,er=$('#perr');
+  if(!/^\d{4,8}$/.test(n)){er.textContent='PIN baru harus 4–8 angka';return}if(n!==n2){er.textContent='Konfirmasi PIN tidak sama';return}if(n===o){er.textContent='PIN baru sama dengan PIN lama';return}
+  er.textContent='Menyimpan…';try{await api('changePin',me,o,n);me.pin=n;store.set(me);e.target.reset();er.textContent='';toast('PIN berhasil diganti')}catch(err){er.textContent=err.message||err}});
+$('#pinshow').onclick=async()=>{const L=$('#pins'),b=$('#pinshow');if(!L.hidden){L.hidden=true;L.innerHTML='';b.textContent='Tampilkan';return}
+  b.textContent='Memuat…';try{const P=await api('listPins',me);L.innerHTML=P.map(u=>`<div class="it" style="cursor:default"><div class="t"><b>${esc(u.nama)}</b><small>${esc(ROLES[u.peran]||u.peran)}</small></div><b style="font-family:monospace;font-size:16px">${esc(u.pin)}</b></div>`).join('');L.hidden=false;b.textContent='Sembunyikan';setTimeout(()=>{L.hidden=true;L.innerHTML='';b.textContent='Tampilkan'},30000)}catch(err){b.textContent='Tampilkan';toast(err.message||err)}};
 $('#logout').onclick=()=>{store.set(null);location.reload()};
 
 function start(){$('#login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;
-  $('#av').textContent=initials(me.nama);$('#pname').textContent=me.nama;$('#prole').textContent=ROLES[me.peran]||me.peran;
+  $('#av').textContent=initials(me.nama);$('#pname').textContent=me.nama;$('#prole').textContent=ROLES[me.peran]||me.peran;$('#pinbox').hidden=me.peran!=='mgr';
   $('#apic').innerHTML=Object.keys(ROLES).map(id=>`<option value="${id}" ${id===me.peran?'selected':''}>${esc(ROLES[id])}</option>`).join('');
   render();load();
   setInterval(()=>{if(!document.hidden&&!dirty&&!rec)load(true)},30000);
