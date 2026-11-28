@@ -82,7 +82,7 @@ nav .fab.on{background:var(--red)}
 .ai ul{margin:0;padding-left:18px;font-size:14px}.ai li{margin:3px 0}
 .sug{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--soft)}.sug:last-child{border-bottom:0}.sug .t{flex:1}.sug .t b{font-size:14px;font-weight:600;display:block}.sug .t small{font-size:12px;color:var(--mut)}
 .sbtn{height:34px;padding:0 12px;border-radius:10px;border:0;background:var(--br);color:#fff;font-size:12px;font-weight:700;cursor:pointer;flex:none}.sbtn:disabled{opacity:.6;cursor:default}.sbtn.ok{background:var(--okbg);color:var(--ok)}
-.rrow{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:7px 0;border-bottom:1px solid var(--soft)}.rrow:last-child{border-bottom:0}.rrow span{color:var(--mut);font-size:12px;text-align:right}.rrow span .late{color:var(--red)}
+.rrow{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:7px 0;border-bottom:1px solid var(--soft)}.rrow:last-child{border-bottom:0}.rrow span{color:var(--mut);font-size:12px;text-align:right}.rrow span .late{color:var(--red)}.wa{flex:none;height:30px;padding:0 12px;border-radius:9px;background:#25D366;color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;text-decoration:none}
 .sync{margin:10px 20px 0;font-size:12px;color:var(--mut)}
 </style></head><body>
 
@@ -364,7 +364,8 @@ function drawRem(){const box=$('#rembox');box.hidden=!(me&&me.peran==='mgr'&&mgr
   const last=(x,l)=>x?l+': '+esc(x.at)+(x.manual?' (manual)':'')+' · '+(x.results||[]).length+' penerima':l+': belum pernah';
   body.innerHTML=`<p class="meta" style="margin:8px 0 0">Pengingat ${esc(s.time)} · Rekap ke Manager ${esc(s.recapTime)} · ${esc((s.days||[]).join(', '))}${s.waReady?' · WhatsApp aktif':' · WhatsApp nonaktif'}</p>
     <p class="meta" style="margin:4px 0 8px">${last(s.reminder,'Pengingat terakhir')}<br>${last(s.recap,'Rekap terakhir')}</p>`+
-    (s.members||[]).map(m=>`<div class="rrow"><b>${esc(m.nama)}</b><span>${m.lapor?'<span style="color:var(--ok)">Sudah lapor</span>':'<span class="late">Belum lapor</span>'} · ${m.email?'Email ✓':'Email –'} · ${m.wa?'WA ✓':'WA –'}</span></div>`).join('')}
+    (s.members||[]).map(m=>`<div class="rrow" style="align-items:center"><b>${esc(m.nama)}</b><span>${m.lapor?'<span style="color:var(--ok)">Sudah lapor</span>':'<span class="late">Belum lapor</span>'} · ${m.email?'Email ✓':'Email –'} · ${m.wa?'WA ✓':'WA –'}</span>${!m.lapor&&m.waNo?`<a class="wa" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(m.waNo)}?text=${encodeURIComponent(waText(m.nama,s.appUrl))}">WA</a>`:''}</div>`).join('')}
+const waText=(n,url)=>`Halo ${n}, laporan Morning Briefing ${fmt(date)} belum masuk. Mohon diisi lewat aplikasi: ${url||location.href.split('#')[0]} 🙏`;
 async function loadRem(){drawRem();try{remSt=await api('reminderStatus',me)}catch(e){if(notFn(e))mgrApi.rem=false;else remSt=remSt||null}drawRem()}
 $('#remsend').onclick=async()=>{if(!confirm('Kirim pengingat sekarang ke anggota yang belum lapor hari ini?'))return;const b=$('#remsend');b.disabled=true;b.textContent='Mengirim…';
   try{const r=await api('sendRemindersNow',me);const n=(r.results||[]).length,ok=(r.results||[]).filter(x=>x.email==='terkirim'||x.wa==='terkirim').length;toast(n?`Terkirim ke ${ok} dari ${n} anggota`:'Semua sudah lapor, tidak ada yang dikirimi');loadRem()}
