@@ -58,6 +58,8 @@ textarea:focus,input:focus,select:focus{outline:2px solid var(--tan);border-colo
 .chk.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .done .t b{text-decoration:line-through;color:var(--mut)}
 .late{color:var(--red);font-weight:600}
+.chk:disabled{opacity:.45;cursor:not-allowed;border-style:dashed}
+.mon{display:grid;gap:8px;margin-top:10px}.mon .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font-size:13px}.mon .r b{font-weight:600}.mon .r span{color:var(--mut);font-size:12px}.mon .bar{grid-column:1/-1;background:var(--soft);height:6px}.mon .bar i{background:var(--ok)}
 .x{background:none;border:0;color:#A8957F;font-size:22px;width:36px;height:36px;cursor:pointer}
 pre.sum{white-space:pre-wrap;font:13px/1.55 "Nordic",system-ui,sans-serif;background:var(--soft);border-radius:14px;padding:14px;margin:12px 0 0;max-height:50vh;overflow:auto}
 .empty{color:var(--mut);font-size:14px;padding:14px 0;text-align:center}
@@ -124,6 +126,7 @@ nav .fab.on{background:var(--red)}
   <!-- TUGAS -->
   <section class="view" id="v-tugas">
     <div class="ttl"><h1>Tindak lanjut</h1><p id="tugsub"></p></div>
+    <div class="box" id="monbox" hidden><h2>Monitoring tim</h2><div class="mon" id="mon"></div></div>
     <div class="box"><h2>Tambah tugas</h2>
       <form class="form" id="addf"><input id="atask" placeholder="Mis. Siapkan voucher 12.12" required>
         <div class="two"><select id="apic" aria-label="PIC"></select><input type="date" id="adue" aria-label="Deadline"></div>
@@ -163,6 +166,10 @@ const api=async(fn,...a)=>{let r;try{r=await fetch(API,{method:'POST',headers:{'
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
 let ROLES={},me=null,date=iso(new Date()),data={entries:{},actions:[],days:[]},filt='all',timer=null,dirty=false,rec=null,view='home';
 const store={get(){try{return JSON.parse(localStorage.getItem('mom-auth'))}catch(e){return null}},set(v){try{v?localStorage.setItem('mom-auth',JSON.stringify(v)):localStorage.removeItem('mom-auth')}catch(e){}}};
+const canDone=a=>a.by===me.nama||a.pic===me.peran;
+const who=a=>{const fm=a.by===me.nama,tm=a.pic===me.peran,to=esc(ROLES[a.pic]||a.pic);
+  if(a.by&&fm&&tm)return 'Untuk diri sendiri';
+  return (a.by?(fm?'Saya':esc(a.by)):'?')+' → '+(tm?'Saya':to)};
 const initials=n=>String(n).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 
 function go(v){view=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav [data-go]').forEach(b=>b.classList.toggle('cur',b.dataset.go===v));window.scrollTo(0,0);render()}
@@ -197,7 +204,10 @@ function render(){
   // tugas
   $('#tugsub').textContent=fmt(date);
   const L=A.filter(a=>filt==='me'?a.pic===me.peran:filt==='open'?!a.done:true).sort((a,b)=>(a.done-b.done)||(a.due||'9').localeCompare(b.due||'9'));
-  $('#acts').innerHTML=L.length?L.map(a=>{const lt=!a.done&&a.due&&a.due<today;return `<div class="it ${a.done?'done':''}" style="cursor:default"><button class="chk ${a.done?'on':''}" data-id="${esc(a.id)}" aria-label="Tandai selesai">${a.done?'✓':''}</button><div class="t"><b>${esc(a.task)}</b><small>${esc(ROLES[a.pic]||a.pic)}${a.due?' · <span class="'+(lt?'late':'')+'">'+(lt?'Terlambat · ':'Deadline ')+esc(D(a.due).toLocaleDateString('id-ID',{day:'numeric',month:'short'}))+'</span>':''}</small></div>${(me.peran==='mgr'||a.by===me.nama)?`<button class="x" data-del="${esc(a.id)}" aria-label="Hapus">×</button>`:''}</div>`}).join(''):'<div class="empty">Belum ada tindak lanjut.</div>';
+  const mb=$('#monbox');mb.hidden=me.peran!=='mgr';
+  if(me.peran==='mgr')$('#mon').innerHTML=ids.map(id=>{const T=A.filter(a=>a.pic===id),d=T.filter(a=>a.done).length,l=T.filter(a=>!a.done&&a.due&&a.due<today).length;
+    return `<div class="r"><b>${esc(ROLES[id])}</b><span>${d}/${T.length} selesai${l?' · <span class="late">'+l+' terlambat</span>':''}</span><div class="bar"><i style="width:${T.length?d/T.length*100:0}%"></i></div></div>`}).join('');
+  $('#acts').innerHTML=L.length?L.map(a=>{const lt=!a.done&&a.due&&a.due<today,ok=canDone(a);return `<div class="it ${a.done?'done':''}" style="cursor:default"><button class="chk ${a.done?'on':''}" data-id="${esc(a.id)}" ${ok?'':'disabled title="Hanya pembuat tugas atau PIC"'} aria-label="Tandai selesai">${a.done?'✓':''}</button><div class="t"><b>${esc(a.task)}</b><small>${who(a)}${a.due?' · <span class="'+(lt?'late':'')+'">'+(lt?'Terlambat · ':'Deadline ')+esc(D(a.due).toLocaleDateString('id-ID',{day:'numeric',month:'short'}))+'</span>':''}</small></div>${(me.peran==='mgr'||a.by===me.nama)?`<button class="x" data-del="${esc(a.id)}" aria-label="Hapus">×</button>`:''}</div>`}).join(''):'<div class="empty">Belum ada tindak lanjut.</div>';
   // sum
   $('#sum').textContent=summary();
 }
@@ -283,7 +293,7 @@ $('#addf').addEventListener('submit',async e=>{e.preventDefault();const task=$('
   const btn=e.submitter;if(btn)btn.disabled=true;
   try{const id=await api('addAction',me,date,task,pic,due);data.actions.push({id,task,pic,due,done:false,by:me.nama});$('#atask').value='';$('#adue').value='';render();toast('Tugas ditambahkan')}catch(err){toast(err.message||err)}finally{if(btn)btn.disabled=false}});
 $('#acts').addEventListener('click',async e=>{
-  const c=e.target.closest('.chk');if(c){const a=data.actions.find(x=>x.id===c.dataset.id);if(!a)return;a.done=!a.done;render();try{await api('setActionDone',me,a.id,a.done)}catch(err){toast(err.message||err);load()}return}
+  const c=e.target.closest('.chk');if(c){const a=data.actions.find(x=>x.id===c.dataset.id);if(!a)return;if(!canDone(a)){toast('Hanya pembuat tugas atau PIC yang bisa menyelesaikan');return}a.done=!a.done;render();try{await api('setActionDone',me,a.id,a.done)}catch(err){toast(err.message||err);load()}return}
   const id=e.target.dataset.del;if(id){data.actions=data.actions.filter(a=>a.id!==id);render();try{await api('deleteAction',me,id);toast('Tugas dihapus')}catch(err){toast(err.message||err);load()}}});
 $('#copy').onclick=()=>{const t=summary();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Tersalin — tempel di WhatsApp')).catch(()=>toast('Tekan lama teks di bawah untuk menyalin'))};
 $('#logout').onclick=()=>{store.set(null);location.reload()};
