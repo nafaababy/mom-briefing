@@ -167,6 +167,9 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearT
 let ROLES={},me=null,date=iso(new Date()),data={entries:{},actions:[],days:[]},filt='all',timer=null,dirty=false,rec=null,view='home';
 const store={get(){try{return JSON.parse(localStorage.getItem('mom-auth'))}catch(e){return null}},set(v){try{v?localStorage.setItem('mom-auth',JSON.stringify(v)):localStorage.removeItem('mom-auth')}catch(e){}}};
 const canDone=a=>a.by===me.nama||a.pic===me.peran;
+const who=a=>{const fm=a.by===me.nama,tm=a.pic===me.peran,to=esc(ROLES[a.pic]||a.pic);
+  if(a.by&&fm&&tm)return 'Untuk diri sendiri';
+  return (a.by?(fm?'Saya':esc(a.by)):'?')+' → '+(tm?'Saya':to)};
 const initials=n=>String(n).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 
 function go(v){view=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav [data-go]').forEach(b=>b.classList.toggle('cur',b.dataset.go===v));window.scrollTo(0,0);render()}
@@ -204,7 +207,7 @@ function render(){
   const mb=$('#monbox');mb.hidden=me.peran!=='mgr';
   if(me.peran==='mgr')$('#mon').innerHTML=ids.map(id=>{const T=A.filter(a=>a.pic===id),d=T.filter(a=>a.done).length,l=T.filter(a=>!a.done&&a.due&&a.due<today).length;
     return `<div class="r"><b>${esc(ROLES[id])}</b><span>${d}/${T.length} selesai${l?' · <span class="late">'+l+' terlambat</span>':''}</span><div class="bar"><i style="width:${T.length?d/T.length*100:0}%"></i></div></div>`}).join('');
-  $('#acts').innerHTML=L.length?L.map(a=>{const lt=!a.done&&a.due&&a.due<today,ok=canDone(a);return `<div class="it ${a.done?'done':''}" style="cursor:default"><button class="chk ${a.done?'on':''}" data-id="${esc(a.id)}" ${ok?'':'disabled title="Hanya pembuat tugas atau PIC"'} aria-label="Tandai selesai">${a.done?'✓':''}</button><div class="t"><b>${esc(a.task)}</b><small>PIC: ${esc(ROLES[a.pic]||a.pic)}${a.by?' · dari '+esc(a.by):''}${a.due?' · <span class="'+(lt?'late':'')+'">'+(lt?'Terlambat · ':'Deadline ')+esc(D(a.due).toLocaleDateString('id-ID',{day:'numeric',month:'short'}))+'</span>':''}</small></div>${(me.peran==='mgr'||a.by===me.nama)?`<button class="x" data-del="${esc(a.id)}" aria-label="Hapus">×</button>`:''}</div>`}).join(''):'<div class="empty">Belum ada tindak lanjut.</div>';
+  $('#acts').innerHTML=L.length?L.map(a=>{const lt=!a.done&&a.due&&a.due<today,ok=canDone(a);return `<div class="it ${a.done?'done':''}" style="cursor:default"><button class="chk ${a.done?'on':''}" data-id="${esc(a.id)}" ${ok?'':'disabled title="Hanya pembuat tugas atau PIC"'} aria-label="Tandai selesai">${a.done?'✓':''}</button><div class="t"><b>${esc(a.task)}</b><small>${who(a)}${a.due?' · <span class="'+(lt?'late':'')+'">'+(lt?'Terlambat · ':'Deadline ')+esc(D(a.due).toLocaleDateString('id-ID',{day:'numeric',month:'short'}))+'</span>':''}</small></div>${(me.peran==='mgr'||a.by===me.nama)?`<button class="x" data-del="${esc(a.id)}" aria-label="Hapus">×</button>`:''}</div>`}).join(''):'<div class="empty">Belum ada tindak lanjut.</div>';
   // sum
   $('#sum').textContent=summary();
 }
