@@ -194,7 +194,7 @@ function render(){
   $('#team').innerHTML=ids.map(id=>{const e=E[id],ok=(e?.text||'').trim(),h=HINT[id]||['','','#7A5F48','?'];
     return `<div class="it" data-open="${id}"><div class="ic" style="background:${h[2]}">${h[3]}</div><div class="t"><b>${esc(ROLES[id])}</b><small>${ok?'Diperbarui '+esc((e.at||'').slice(11))+' · ketuk untuk baca':esc(h[0])}</small><div class="pre">${esc(e?.text||'')}</div></div><span class="tag ${ok?'ok':'no'}">${ok?'Sudah':'Belum'}</span></div>`}).join('');
   // stats
-  const A=data.actions,open=A.filter(a=>!a.done),late=open.filter(a=>a.due&&a.due<today);
+  const A=me.peran==='mgr'?data.actions:data.actions.filter(a=>a.pic===me.peran||a.by===me.nama),open=A.filter(a=>!a.done),late=open.filter(a=>a.due&&a.due<today);
   $('#s-open').textContent=open.length;$('#s-late').textContent=late.length;$('#s-done').textContent=A.length-open.length;
   // lapor
   const ta=$('#mytext');ta.placeholder=HINT[me.peran]?.[1]||'';
