@@ -35,12 +35,25 @@ function verifyUser_(nama, pin) {
 }
 
 // Batasi percobaan PIN salah: maks 5 kali per 15 menit per nama.
+// Kunci hitungan memakai nama resmi dari sheet (bukan teks kiriman), dan seluruh
+// percobaan dijalankan di bawah lock supaya permintaan paralel tidak lolos batas.
+function failKey_(nama) {
+  const want = String(nama == null ? '' : nama).trim();
+  const rows = usersSheet_().getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++)
+    if (String(rows[i][COL_NAMA - 1]).trim() === want) return 'fail:' + want;
+  throw new Error('Pengguna tidak ditemukan');
+}
+
 function guard_(nama, fn) {
-  const c = CacheService.getScriptCache(), k = 'fail:' + nama;
-  const n = Number(c.get(k) || 0);
-  if (n >= 5) throw new Error('Terlalu banyak percobaan. Coba lagi 15 menit lagi.');
-  try { return fn(); }
-  catch (e) { if (/PIN salah/.test(e.message)) c.put(k, String(n + 1), 900); throw e; }
+  const k = failKey_(nama), c = CacheService.getScriptCache();
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const n = Number(c.get(k) || 0);
+    if (n >= 5) throw new Error('Terlalu banyak percobaan. Coba lagi 15 menit lagi.');
+    try { return fn(); }
+    catch (e) { if (/PIN salah/.test(e.message)) c.put(k, String(n + 1), 900); throw e; }
+  } finally { lock.releaseLock(); }
 }
 
 function changePin(me, oldPin, newPin) {
@@ -49,14 +62,11 @@ function changePin(me, oldPin, newPin) {
   if (/^(\d)\1{5}$/.test(newPin) || '0123456789'.indexOf(newPin) >= 0 || '9876543210'.indexOf(newPin) >= 0)
     throw new Error('PIN terlalu mudah ditebak');
   return guard_(me.nama, () => {
-    const lock = LockService.getScriptLock(); lock.waitLock(10000);
-    try {
-      const u = verifyUser_(me.nama, oldPin);
-      const sh = usersSheet_();
-      sh.getRange(u.row, COL_PIN).setNumberFormat('@').setValue(newPin);
-      sh.getRange(u.row, COL_WAJIB).setValue(false);
-      return true;
-    } finally { lock.releaseLock(); }
+    const u = verifyUser_(me.nama, oldPin);
+    const sh = usersSheet_();
+    sh.getRange(u.row, COL_PIN).setNumberFormat('@').setValue(newPin);
+    sh.getRange(u.row, COL_WAJIB).setValue(false);
+    return true;
   });
 }
 
@@ -79,21 +89,21 @@ function pinStatus(me) {
 
 // Manager mengatur ulang PIN anggota: PIN acak 6 angka, wajib diganti saat login.
 function resetPin(me, nama) {
-  const u = guard_(me.nama, () => verifyUser_(me.nama, me.pin));
-  if (u.peran !== 'mgr') throw new Error('Hanya manager yang boleh reset PIN');
-  const lock = LockService.getScriptLock(); lock.waitLock(10000);
-  try {
+  return guard_(me.nama, () => {
+    const u = verifyUser_(me.nama, me.pin);
+    if (u.peran !== 'mgr') throw new Error('Hanya manager yang boleh reset PIN');
     const sh = usersSheet_(), rows = sh.getDataRange().getValues();
     for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][COL_NAMA - 1]).trim() !== String(nama).trim()) continue;
+      const n = String(rows[i][COL_NAMA - 1]).trim();
+      if (n !== String(nama).trim()) continue;
       const pin = String(100000 + Math.floor(Math.random() * 900000));
       sh.getRange(i + 1, COL_PIN).setNumberFormat('@').setValue(pin);
       sh.getRange(i + 1, COL_WAJIB).setValue(true);
-      CacheService.getScriptCache().remove('fail:' + rows[i][COL_NAMA - 1]);
+      CacheService.getScriptCache().remove('fail:' + n);
       return pin;
     }
     throw new Error('Pengguna tidak ditemukan');
-  } finally { lock.releaseLock(); }
+  });
 }
 
 /**
