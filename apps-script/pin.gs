@@ -5,14 +5,15 @@
  * 1. Buka Apps Script proyek ini, tempel file ini sebagai file baru (pin.gs).
  * 2. (Sudah disesuaikan dengan sheet "MOM Morning Briefing - Tim Marketing".)
  * 3. Daftarkan fungsi di router doPost, mis.:
- *      const FN = { ..., changePin: changePin, listPins: listPins,
- *                 setActionDone: setActionDoneAman };
+ *      const API = { ..., setActionDone: setActionDoneAman, changePin: changePin,
+ *                    listPins: listPins, resetPin: resetPin, pinStatus: pinStatus };
  *    (atau tambahkan case 'changePin' / 'listPins' di switch yang ada)
  * 4. Deploy > Manage deployments > Edit > Version: New version > Deploy
  *    (URL /exec tetap sama).
  */
 const USERS_SHEET = 'Users'; // sesuai sheet: Nama | Peran (kode) | PIN
 const COL_NAMA = 1, COL_PERAN = 2, COL_PIN = 3;
+const COL_WAJIB = 4; // kolom D "Wajib ganti PIN": TRUE = harus ganti PIN saat login
 
 function usersSheet_() {
   const sh = SpreadsheetApp.getActive().getSheetByName(USERS_SHEET);
@@ -49,7 +50,9 @@ function changePin(me, oldPin, newPin) {
     const lock = LockService.getScriptLock(); lock.waitLock(10000);
     try {
       const u = verifyUser_(me.nama, oldPin);
-      usersSheet_().getRange(u.row, COL_PIN).setNumberFormat('@').setValue(newPin);
+      const sh = usersSheet_();
+      sh.getRange(u.row, COL_PIN).setNumberFormat('@').setValue(newPin);
+      sh.getRange(u.row, COL_WAJIB).setValue(false);
       return true;
     } finally { lock.releaseLock(); }
   });
@@ -60,7 +63,35 @@ function listPins(me) {
   if (u.peran !== 'mgr') throw new Error('Hanya manager yang boleh melihat PIN');
   return usersSheet_().getDataRange().getValues().slice(1)
     .filter(r => r[COL_NAMA - 1])
-    .map(r => ({ nama: r[COL_NAMA - 1], peran: r[COL_PERAN - 1], pin: String(r[COL_PIN - 1]) }));
+    .map(r => ({ nama: r[COL_NAMA - 1], peran: r[COL_PERAN - 1], pin: String(r[COL_PIN - 1]),
+                 mustChange: isTrue_(r[COL_WAJIB - 1]) }));
+}
+
+const isTrue_ = v => v === true || String(v).toUpperCase() === 'TRUE';
+
+// Apakah user wajib mengganti PIN (PIN bawaan / baru di-reset manager)?
+function pinStatus(me) {
+  const u = guard_(me.nama, () => verifyUser_(me.nama, me.pin));
+  return { mustChange: isTrue_(usersSheet_().getRange(u.row, COL_WAJIB).getValue()) };
+}
+
+// Manager mengatur ulang PIN anggota: PIN acak 6 angka, wajib diganti saat login.
+function resetPin(me, nama) {
+  const u = guard_(me.nama, () => verifyUser_(me.nama, me.pin));
+  if (u.peran !== 'mgr') throw new Error('Hanya manager yang boleh reset PIN');
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = usersSheet_(), rows = sh.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][COL_NAMA - 1]).trim() !== String(nama).trim()) continue;
+      const pin = String(100000 + Math.floor(Math.random() * 900000));
+      sh.getRange(i + 1, COL_PIN).setNumberFormat('@').setValue(pin);
+      sh.getRange(i + 1, COL_WAJIB).setValue(true);
+      CacheService.getScriptCache().remove('fail:' + rows[i][COL_NAMA - 1]);
+      return pin;
+    }
+    throw new Error('Pengguna tidak ditemukan');
+  } finally { lock.releaseLock(); }
 }
 
 /**

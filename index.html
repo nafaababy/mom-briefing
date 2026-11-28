@@ -74,6 +74,8 @@ nav .fab.on{background:var(--red)}
 .lbox h1{margin:0;font-size:24px;font-weight:800}.err{color:var(--red);font-size:14px;min-height:20px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:9}
 .toast.on{opacity:1}
+.must{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--redbg);color:var(--red);font-size:13px;font-weight:600}
+.rs{height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:600;color:var(--br);cursor:pointer;margin-left:8px}
 .sync{margin:10px 20px 0;font-size:12px;color:var(--mut)}
 </style></head><body>
 
@@ -140,8 +142,15 @@ nav .fab.on{background:var(--red)}
   <section class="view" id="v-sum">
     <div class="ttl"><h1>Ringkasan MOM</h1><p>Siap dikirim ke grup WhatsApp</p></div>
     <div class="box"><button class="btn" style="width:100%" id="copy">Salin untuk WhatsApp</button><pre class="sum" id="sum"></pre></div>
-    <div class="box"><div class="hd"><div><h2 id="pname"></h2><span class="meta" id="prole"></span></div><button class="btn alt" id="logout">Keluar</button></div>
-      <form class="form" id="pinf"><h2 style="margin-top:6px">Ganti PIN</h2>
+  </section>
+
+  <!-- PROFIL -->
+  <section class="view" id="v-profil">
+    <div class="ttl"><h1>Profil</h1><p>Akun &amp; keamanan</p></div>
+    <div class="box"><div class="hd"><div><h2 id="pname"></h2><span class="meta" id="prole"></span></div><button class="btn alt" id="logout">Keluar</button></div></div>
+    <div class="box"><h2>Ganti PIN</h2>
+      <p class="must" id="pmust" hidden>Demi keamanan, ganti PIN bawaan Anda sebelum memakai aplikasi.</p>
+      <form class="form" id="pinf">
         <input id="pold" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN lama" required>
         <div class="two"><input id="pnew" type="password" inputmode="numeric" autocomplete="new-password" placeholder="PIN baru" required><input id="pnew2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Ulangi PIN baru" required></div>
         <button class="btn">Simpan PIN</button><div class="err" id="perr"></div></form></div>
@@ -169,7 +178,7 @@ const fmt=s=>D(s).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month
 const API='https://script.google.com/macros/s/AKfycbyYevlJUneIqr8ztQRIWnXTilG3i7dDTxf6rz_NYnmv7yo0LdUmTPe7vF2W5BT1g9wNEg/exec';
 const api=async(fn,...a)=>{let r;try{r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a})})}catch(e){throw new Error('Tidak ada koneksi internet')}const j=await r.json();if(!j.ok)throw new Error(j.error||'Gagal');return j.data};
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
-let ROLES={},me=null,date=iso(new Date()),data={entries:{},actions:[],days:[]},filt='all',timer=null,dirty=false,rec=null,view='home';
+let mustPin=false,ROLES={},me=null,date=iso(new Date()),data={entries:{},actions:[],days:[]},filt='all',timer=null,dirty=false,rec=null,view='home';
 const store={get(){try{return JSON.parse(localStorage.getItem('mom-auth'))}catch(e){return null}},set(v){try{v?localStorage.setItem('mom-auth',JSON.stringify(v)):localStorage.removeItem('mom-auth')}catch(e){}}};
 const canDone=a=>a.by===me.nama||a.pic===me.peran;
 const who=a=>{const fm=a.by===me.nama,tm=a.pic===me.peran,to=esc(ROLES[a.pic]||a.pic);
@@ -177,7 +186,7 @@ const who=a=>{const fm=a.by===me.nama,tm=a.pic===me.peran,to=esc(ROLES[a.pic]||a
   return (a.by?(fm?'Saya':esc(a.by)):'?')+' → '+(tm?'Saya':to)};
 const initials=n=>String(n).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 
-function go(v){view=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav [data-go]').forEach(b=>b.classList.toggle('cur',b.dataset.go===v));window.scrollTo(0,0);render()}
+function go(v){if(mustPin&&v!=='profil')v='profil';view=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav [data-go]').forEach(b=>b.classList.toggle('cur',b.dataset.go===v));window.scrollTo(0,0);render()}
 
 function render(){
   const E=data.entries,ids=Object.keys(ROLES),today=iso(new Date());
@@ -288,7 +297,7 @@ async function handleAudio(f){
 /* events */
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
 $('#fab').addEventListener('click',micClick);$('#rec').addEventListener('click',micClick);$('#fileIn').addEventListener('change',e=>handleAudio(e.target.files[0]));
-$('#av').onclick=()=>go('sum');
+$('#av').onclick=()=>go('profil');
 $('#mytext').addEventListener('input',()=>{dirty=true;$('#mymeta').textContent='Mengetik…';clearTimeout(timer);timer=setTimeout(save,1200)});
 $('#week').addEventListener('click',e=>{const d=e.target.closest('[data-d]')?.dataset.d;if(d)setDate(d)});
 const wk=n=>{const d=D(date);d.setDate(d.getDate()+n);setDate(iso(d))};$('#wprev').onclick=()=>wk(-7);$('#wnext').onclick=()=>wk(7);
@@ -303,15 +312,22 @@ $('#acts').addEventListener('click',async e=>{
 $('#copy').onclick=()=>{const t=summary();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Tersalin — tempel di WhatsApp')).catch(()=>toast('Tekan lama teks di bawah untuk menyalin'))};
 $('#pinf').addEventListener('submit',async e=>{e.preventDefault();const o=$('#pold').value,n=$('#pnew').value,n2=$('#pnew2').value,er=$('#perr');
   if(!/^\d{4,8}$/.test(n)){er.textContent='PIN baru harus 4–8 angka';return}if(n!==n2){er.textContent='Konfirmasi PIN tidak sama';return}if(n===o){er.textContent='PIN baru sama dengan PIN lama';return}
-  er.textContent='Menyimpan…';try{await api('changePin',me,o,n);me.pin=n;store.set(me);e.target.reset();er.textContent='';toast('PIN berhasil diganti')}catch(err){er.textContent=err.message||err}});
-$('#pinshow').onclick=async()=>{const L=$('#pins'),b=$('#pinshow');if(!L.hidden){L.hidden=true;L.innerHTML='';b.textContent='Tampilkan';return}
-  b.textContent='Memuat…';try{const P=await api('listPins',me);L.innerHTML=P.map(u=>`<div class="it" style="cursor:default"><div class="t"><b>${esc(u.nama)}</b><small>${esc(ROLES[u.peran]||u.peran)}</small></div><b style="font-family:monospace;font-size:16px">${esc(u.pin)}</b></div>`).join('');L.hidden=false;b.textContent='Sembunyikan';setTimeout(()=>{L.hidden=true;L.innerHTML='';b.textContent='Tampilkan'},30000)}catch(err){b.textContent='Tampilkan';toast(err.message||err)}};
+  er.textContent='Menyimpan…';try{await api('changePin',me,o,n);me.pin=n;store.set(me);e.target.reset();er.textContent='';toast('PIN berhasil diganti');if(mustPin)setMust(false)}catch(err){er.textContent=err.message||err}});
+const pinRow=u=>`<div class="it" style="cursor:default;align-items:center"><div class="t"><b>${esc(u.nama)}</b><small>${esc(ROLES[u.peran]||u.peran)}${u.mustChange?' · <span class="late">wajib ganti</span>':''}</small></div><b style="font-family:monospace;font-size:16px">${esc(u.pin)}</b>${u.nama!==me.nama?`<button class="rs" data-reset="${esc(u.nama)}">Reset</button>`:''}</div>`;
+let pinT=null;
+const hidePins=()=>{const L=$('#pins');L.hidden=true;L.innerHTML='';$('#pinshow').textContent='Tampilkan';clearTimeout(pinT)};
+const showPins=async()=>{const b=$('#pinshow');b.textContent='Memuat…';try{const P=await api('listPins',me);const L=$('#pins');L.innerHTML=P.map(pinRow).join('');L.hidden=false;b.textContent='Sembunyikan';clearTimeout(pinT);pinT=setTimeout(hidePins,30000)}catch(err){b.textContent='Tampilkan';toast(err.message||err)}};
+$('#pinshow').onclick=()=>$('#pins').hidden?showPins():hidePins();
+$('#pins').addEventListener('click',async e=>{const n=e.target.dataset.reset;if(!n)return;if(!confirm('Reset PIN '+n+'? PIN baru dibuat acak dan wajib diganti saat ia login.'))return;
+  e.target.disabled=true;try{const pin=await api('resetPin',me,n);toast('PIN baru '+n+': '+pin);await showPins()}catch(err){e.target.disabled=false;toast(err.message||err)}});
+function setMust(on){mustPin=on;$('#pmust').hidden=!on;$('#nav').hidden=on;$('#av').disabled=on;const o=$('#pold');o.hidden=on;o.required=!on;if(on)o.value=me.pin;go(on?'profil':'home')}
 $('#logout').onclick=()=>{store.set(null);location.reload()};
 
 function start(){$('#login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;
   $('#av').textContent=initials(me.nama);$('#pname').textContent=me.nama;$('#prole').textContent=ROLES[me.peran]||me.peran;$('#pinbox').hidden=me.peran!=='mgr';
   $('#apic').innerHTML=Object.keys(ROLES).map(id=>`<option value="${id}" ${id===me.peran?'selected':''}>${esc(ROLES[id])}</option>`).join('');
   render();load();
+  api('pinStatus',me).then(st=>{if(st&&st.mustChange)setMust(true)}).catch(()=>{});
   setInterval(()=>{if(!document.hidden&&!dirty&&!rec)load(true)},30000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dirty)load(true)})}
 $('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#lerr').textContent='Memeriksa…';
