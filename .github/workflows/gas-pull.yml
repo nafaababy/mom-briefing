@@ -26,7 +26,7 @@ jobs:
         run: echo '${{ secrets.CLASPRC_JSON }}' > ~/.clasprc.json
       - name: clasp pull
         run: |
-          echo "{\"scriptId\":\"$SCRIPT_ID\",\"rootDir\":\"apps-script\"}" > .clasp.json
+          echo "{\"scriptId\":\"$SCRIPT_ID\",\"rootDir\":\"apps-script\",\"fileExtension\":\"gs\"}" > .clasp.json
           npx -y @google/clasp@2.4.2 pull
           rm .clasp.json
       - name: Commit

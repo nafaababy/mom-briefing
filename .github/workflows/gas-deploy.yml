@@ -35,6 +35,6 @@ jobs:
         if: steps.cek.outputs.ok == 'true'
         run: |
           echo '${{ secrets.CLASPRC_JSON }}' > ~/.clasprc.json
-          echo "{\"scriptId\":\"$SCRIPT_ID\",\"rootDir\":\"apps-script\"}" > .clasp.json
+          echo "{\"scriptId\":\"$SCRIPT_ID\",\"rootDir\":\"apps-script\",\"fileExtension\":\"gs\"}" > .clasp.json
           npx -y @google/clasp@2.4.2 push -f
           npx -y @google/clasp@2.4.2 deploy -i "$DEPLOYMENT_ID" -d "GitHub ${GITHUB_SHA::7}"
