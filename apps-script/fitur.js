@@ -198,7 +198,8 @@ function reminderStatus(me) {
     emailQuota: MailApp.getRemainingDailyQuota(),
     reminder: log.reminder || null, recap: log.recap || null,
     members: fxUsers_().map(u => ({ nama: u.nama, peran: u.peran, lapor: !!done[u.peran],
-      email: !!u.email, wa: !!fxWaNumber_(u.wa) }))
+      email: !!u.email, wa: !!fxWaNumber_(u.wa), waNo: fxWaNumber_(u.wa) })),
+    appUrl: cfg.APP_URL
   };
 }
 
