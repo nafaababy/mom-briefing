@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="id"><head><title>MOM Morning Briefing · Nafa Baby</title>
 <meta name="theme-color" content="#5C4635"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MOM Briefing">
-<style>@font-face{font-family:'Nordic';src:url('Nordic-Sans.otf') format('opentype');font-weight:100 900;font-style:normal;font-display:swap}@font-face{font-family:'Nordic';src:url('Nordic-Italic.otf') format('opentype');font-weight:100 900;font-style:italic;font-display:swap}</style><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>@font-face{font-family:'Nordic';src:url('Nordic-Sans.otf') format('opentype');font-weight:100 900;font-style:normal;font-display:swap}@font-face{font-family:'Nordic';src:url('Nordic-Italic.otf') format('opentype');font-weight:100 900;font-style:italic;font-display:swap}.evt{min-height:110px}.evl{display:block;font-weight:700;font-size:13px;margin:12px 0 4px}
+</style><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#F7F1EA;--card:#fff;--ink:#2F261F;--mut:#6F5E4F;--line:#EADFD2;--soft:#F1E9DF;--br:#5C4635;--br2:#7A5F48;--tan:#C8AD91;--cream:#F1E7DC;--ok:#3F7A47;--okbg:#E5F0E3;--red:#B6452C;--redbg:#F8E4DD}
@@ -130,6 +131,11 @@ nav .fab.on{background:var(--red)}
       <label class="recbtn alt2"><input type="file" id="fileIn" accept="audio/*" hidden>Pilih file rekaman / voice note</label>
       <p class="meta" style="margin:10px 0 0">Tekan <b>Rekam suara</b> → izinkan mikrofon → bicara → tekan lagi untuk berhenti (maks 7 menit). Suara otomatis diubah menjadi teks dan ditambahkan ke laporan.</p>
     </div>
+    <div class="box" id="evbox"><h2>Evaluasi harian</h2><p class="meta" style="margin:2px 0 4px">Isi sore hari: kendala hari ini dan solusinya. Tersimpan otomatis.</p>
+      <label class="evl" for="evK">Kendala</label><textarea id="evK" class="evt" placeholder="Apa kendala hari ini?"></textarea>
+      <label class="evl" for="evS">Solusi</label><textarea id="evS" class="evt" placeholder="Solusi yang sudah/akan dilakukan"></textarea>
+      <div class="meta" id="evmeta" style="margin-top:8px"></div>
+    </div>
   </section>
 
   <!-- TUGAS -->
@@ -202,7 +208,7 @@ const initials=n=>String(n).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0])
 
 function go(v){if(mustPin&&v!=='profil')v='profil';if(v==='sum'&&view!=='sum')setTimeout(loadMgr,0);view=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav [data-go]').forEach(b=>b.classList.toggle('cur',b.dataset.go===v));window.scrollTo(0,0);render()}
 
-function render(){
+function render(){renderEval();
   const E=data.entries,ids=Object.keys(ROLES),today=iso(new Date());
   const filled=ids.filter(id=>(E[id]?.text||'').trim());
   $('#dlabel').textContent=fmt(date)+(date===today?' · hari ini':'');
@@ -246,10 +252,30 @@ function summary(){
   let s=`*MOM MORNING BRIEFING – TIM MARKETING*\n${fmt(date)}\n`;
   for(const id in ROLES)s+=`\n*${ROLES[id]}*\n${(data.entries[id]?.text||'').trim()||'– (belum diisi)'}\n`;
   s+='\n*Tindak lanjut*\n'+(data.actions.length?data.actions.map((a,i)=>`${i+1}. ${a.done?'✅':'⬜'} ${a.task} — PIC: ${ROLES[a.pic]||a.pic}${a.due?' — deadline '+a.due:''}`).join('\n'):'– Tidak ada');
+  s+=evSummary_();
   return s;
 }
+/* evaluasi harian */
+let evals={},evDirty=false,evTimer=null;
+function renderEval(){
+  if(!me||!$('#evK'))return;const e=evals[me.peran]||{};
+  if(!evDirty){if(document.activeElement!==$('#evK'))$('#evK').value=e.kendala||'';if(document.activeElement!==$('#evS'))$('#evS').value=e.solusi||''}
+  if(!evDirty)$('#evmeta').textContent=e.at?'Tersimpan '+String(e.at).slice(11):'';
+}
+async function loadEval(){const d0=date;try{const e=await api('getEvals',me,d0);if(d0===date){evals=e||{};renderEval()}}catch(e){}}
+async function saveEval(){
+  const k=$('#evK').value,s=$('#evS').value,d=date;$('#evmeta').textContent='Menyimpan…';
+  try{const at=await api('saveEval',me,d,k,s);evDirty=false;if(d===date)evals[me.peran]={nama:me.nama,kendala:k,solusi:s,at};$('#evmeta').textContent='Tersimpan '+String(at).slice(11)}
+  catch(e){$('#evmeta').textContent='Gagal menyimpan — '+(e.message||e)}
+}
+function evSummary_(){
+  const ids=Object.keys(ROLES).filter(id=>evals[id]&&((evals[id].kendala||'').trim()||(evals[id].solusi||'').trim()));
+  if(!ids.length)return '';
+  return '\n\n*Evaluasi harian*'+ids.map(id=>'\n*'+ROLES[id]+'*\nKendala: '+((evals[id].kendala||'').trim()||'–')+'\nSolusi: '+((evals[id].solusi||'').trim()||'–')).join('\n');
+}
+['evK','evS'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('input',()=>{evDirty=true;$('#evmeta').textContent='Mengetik…';clearTimeout(evTimer);evTimer=setTimeout(saveEval,1200)})});
 async function load(quiet){
-  try{const d0=date;const [d,o]=await Promise.all([api('getDay',me,d0),api('getOpenActions',me,d0).catch(e=>null)]);if(d0!==date)return;data=d;openActs=Array.isArray(o)?o:null;$('#sync').textContent='Tersinkron dengan Google Sheets · '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});render()}
+  loadEval();try{const d0=date;const [d,o]=await Promise.all([api('getDay',me,d0),api('getOpenActions',me,d0).catch(e=>null)]);if(d0!==date)return;data=d;openActs=Array.isArray(o)?o:null;$('#sync').textContent='Tersinkron dengan Google Sheets · '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});render()}
   catch(e){if(!quiet)$('#sync').textContent='Gagal memuat: '+(e.message||e)}
 }
 async function save(){
@@ -257,7 +283,7 @@ async function save(){
   try{const at=await api('saveEntry',me,d,text);dirty=false;data.entries[me.peran]={text,nama:me.nama,at};if(!data.days.includes(d))data.days.push(d);$('#mymeta').textContent='Tersimpan '+at.slice(11);render()}
   catch(e){$('#mymeta').textContent='Gagal menyimpan — '+(e.message||e)}
 }
-function setDate(d){if(!d)return;if(dirty)save();date=d;data={entries:{},actions:[],days:data.days};openActs=openActs&&openActs.filter(a=>!a.done);dirty=false;render();load();if(view==='sum')loadMgr()}
+function setDate(d){if(!d)return;if(dirty)save();date=d;data={entries:{},actions:[],days:data.days};openActs=openActs&&openActs.filter(a=>!a.done);if(evDirty)saveEval();evals={};evDirty=false;dirty=false;render();load();if(view==='sum')loadMgr()}
 
 /* rekam suara langsung (WAV 16 kHz) -> transkripsi */
 let busy=false,recOn=false,stream=null,ac=null,src=null,proc=null,pcm=[],t0=0,tick=null;
